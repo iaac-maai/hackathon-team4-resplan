@@ -1,51 +1,53 @@
-# Sketcheat · Final hand-in
+# 04 · Final hand-in: Sketcheat
+
+Team 4: Daria Basha, Fawad Saleem, Hetashri Kalyani, Luis Wulf. AI Methods I, hackathon, IAAC MaAI, 16 to 20 November 2026.
+
+![The app in five steps](../docs/images/app_tour.gif)
 
 ## Use case
 
-Sketcheat is an early-stage layout exploration app for architects. A user signs up or logs in with an email and password, uploads or takes a photo of a flat outline, then enters the area, bedroom count and balcony preference. The app requests generated layouts from the layout server, displays their plans and scores, and lets the user save a layout, edit rooms and download a DXF.
+An architect at the start of a design has the outline of a flat and a brief. They draw the outline on paper, take a photo, and type the area, the number of bedrooms and balcony yes or no. Sketcheat answers with five different floor plans that fit the outline, with rooms, walls, doors and windows in metres, ranked by a score. They save the ones they like to their gallery, adjust them, and download each as a DXF to continue in CAD. The plans are a starting point for the architect, not a checked design.
 
 ## Live links
 
-| Part | URL |
+| Part | Link |
 |---|---|
-| App | [sketcheat-team4.pages.dev](https://sketcheat-team4.pages.dev) |
-| Layout model server and health | [team4-layout-server.onrender.com](https://team4-layout-server.onrender.com) · [/health](https://team4-layout-server.onrender.com/health) |
-| Search server | [team4-resplan-server.onrender.com](https://team4-resplan-server.onrender.com) |
-| Hugging Face model (Monday autoencoder) | [iaac-maai/hackathon-team4-resplan-ae](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) |
-| Privacy page | [sketcheat-team4.pages.dev/privacy.html](https://sketcheat-team4.pages.dev/privacy.html) |
+| App | https://sketcheat-team4.pages.dev |
+| Layout server, our model (Render) | https://team4-layout-server.onrender.com · [`/health`](https://team4-layout-server.onrender.com/health) |
+| Search server (Render) | https://team4-resplan-server.onrender.com |
+| Model | the layout model v2 runs as `02_server/model/layout_decoder.onnx` on the layout server; Monday's CVAE is on [Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) |
+| Privacy page | https://sketcheat-team4.pages.dev/privacy |
 
-The linked Hugging Face repository is for Monday's autoencoder, not the layout model used by Sketcheat. The layout server currently loads its ONNX artifact from `02_server/model/`; publishing that artifact to Hugging Face remains pending.
-
-## How visitors get in
-
-Create an account or log in from the app using an email address and password. Supabase Auth manages the account; Pages middleware checks the session and supplies the user id to protected API functions. There is no shared team password and no Cloudflare Access gate. Course test-account details are distributed separately and are not stored in this repository.
+**How a visitor gets in:** create an account with an email and a password, or log in. Supabase Auth keeps the accounts; the Pages middleware checks the session on every request and gives the user id to the API, so each user sees only their own designs. A test account is in the course hand-in, never in this repository.
 
 ## Diagrams
 
-- [System](diagrams/1_system.md)
+- [System](diagrams/1_system.md): every box and arrow mapped to the code
 - [User flow](diagrams/2_user_flow.md)
-- [Generate-and-save sequence](diagrams/3_sequence.md)
-- [Wednesday user stories and three app sequences](../03_app/diagrams/README.md)
+- [Sequence: log in, generate, save](diagrams/3_sequence.md)
+- Wednesday, before building: [user stories, system and sequence diagrams](../03_app/diagrams/), and how the built app differs from them in [`03_app/README.md`](../03_app/README.md#wednesday-diagrams-against-the-app-we-built)
+- [Proofs](PROOFS.md): database, protected API, connection to Render, no secrets, own data only
 
-## What is clear
+## Our three statements
 
-The app can turn a photographed outline and a few requirements into ranked layout candidates, then save an option as a vector plan. The model generates possibilities; the rules and ranking make some candidates usable, but do not replace architectural judgement.
+### What is clear
 
-## What is still unclear
+The model on its own is not enough. It learned where living rooms, bedrooms and bathrooms usually go inside an outline, but only about one picture in five passes our rules for a real plan. That is why we let it draw 30 pictures per request and keep the best five. On 300 test outlines it had never seen, 91% of the requests got five options. The model gives us variety, the rules make the plans usable, and we only saw how well it works when we tested both together, the way the app runs them.
 
-We have not measured quality across a representative held-out set of unusual outlines. A high score is not evidence that a plan is comfortable, accessible or compliant with local building rules.
+### What is still unclear
 
-## What we would do next
+We don't know yet if the options are good architecture. Our score sorts the five options of one request, but almost every best option lands between 0.85 and 0.96, so it can't really tell a good plan from an okay one, and no architect has checked it against their own judgement. We also tested on outlines traced from ResPlan, not on photos of real hand sketches. Flats with four or more bedrooms still fail too often, because there are few of them in the training data. And the free server works for one or two users at a time: when we sent ten requests at once, it ran out of memory.
 
-We would publish and version the exact deployed layout model on Hugging Face, then evaluate it on a documented held-out set with architects reviewing both successful layouts and failures.
+### What we would do next
+
+Show the options to architects: give them real sketches, let them rate the five plans, and see if they agree with our score. Use those ratings and more large flats to train the model further, so fewer pictures get thrown away. Put the layout model and its training log on Hugging Face so anyone can repeat our test. And let people draw the outline directly in the app, next to the photo, so the outline is always clean.
 
 ## Limitations
 
-- The model can generate awkward room relationships or the wrong bedroom count.
-- Rule-based cleanup can reject most generated maps; the recorded server example returned four options instead of five after generating 60 maps.
-- The output score is a ranking heuristic, not a measure of architectural compliance.
-- The app has no guarantee that generated plans satisfy local codes, accessibility requirements or a user's full functional needs.
-- Render's free service sleeps when idle, so the first request can take about a minute; some requests can return fewer than five candidates.
-- The layout model is currently stored in the repository and loaded from the Render service's local model directory. It has not yet been published to Hugging Face.
-
-See [`PROOFS.md`](PROOFS.md) for database, authentication and service evidence.
+- **Quality is not checked by people.** The score is our ranking (room sizes, doors, windows, rectangular rooms), not a check against building codes, accessibility or comfort.
+- **Large flats.** With 4 bedrooms 75% of test requests get five options, with 5 bedrooms one of three; the model merges bedrooms that lie side by side ([test](../01_autoencoder/notebook/09_test_outlines.ipynb)).
+- **Most pictures are dropped:** 21% pass the rules, and 26% of requests need a second round of 30 pictures, which makes them slower.
+- **Hand sketches:** the photo step needs a closed outline drawn clearly on paper; otherwise the user taps the corners.
+- **Free servers:** Render sleeps after 15 minutes, so the first request takes about a minute; one request at a time, others wait in line or get "busy".
+- **The model file** is still loaded from this repository; it is not yet on Hugging Face. The v2 training curve is not in the repository (see [`01_autoencoder/`](../01_autoencoder/README.md#which-notebook-makes-which-model)).
+- **Data:** ResPlan flats come from real-estate listings; other building cultures and very unusual outlines are not covered.

@@ -1,6 +1,6 @@
 # 02 · Model server
 
-**Public URL:** https://team4-resplan-server.onrender.com *(check after the first Render deploy)*
+**Public URL:** https://team4-resplan-server.onrender.com
 **API page:** https://team4-resplan-server.onrender.com/?view=api
 
 > ⚠️ The free Render service **sleeps after 15 minutes** without requests. The first call then takes about **one minute** while it wakes up.

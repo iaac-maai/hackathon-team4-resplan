@@ -1,36 +1,51 @@
-# Sketcheat
+# 03 · Sketcheat, the app
 
-**Public app:** https://sketcheat-team4.pages.dev
+**Open the app:** https://sketcheat-team4.pages.dev
 
-Sketcheat helps an architect explore early flat layouts. Sign up or log in with an email address and password; accounts are managed by Supabase Auth. The user uploads or takes a photo of a flat outline, enters the area, bedroom count and balcony preference, and gets a deck of generated layouts. A user can save a layout to their gallery, edit its rooms, and download its DXF.
+![Sketcheat: a photographed outline becomes five generated layouts](../01_autoencoder/figures/62_app_end_to_end.png)
 
-The app's supporting public services are:
+## How you get in
 
-| Service | Use |
-|---|---|
-| [Layout model server](https://team4-layout-server.onrender.com) | Render runs the ONNX layout decoder and geometry pipeline; `/health` reports server readiness. |
-| [Search server](https://team4-resplan-server.onrender.com) | Existing-plan search endpoint, maintained separately from layout generation. |
-| [Privacy page](https://sketcheat-team4.pages.dev/privacy.html) | Public explanation of app data handling. |
+Open the link and create an account with your email and a password of at least 8 characters, or log in. Supabase Auth keeps the accounts and the password hashes. Our code never stores a password. A test account for the course is in the hand-in, never in this repository. The [privacy page](https://sketcheat-team4.pages.dev/privacy) is open to everyone.
 
-## Cloudflare and connected services
+## What it does
 
-| Service | Why it is used |
-|---|---|
-| Cloudflare Pages | Serves the static app and routes requests to Pages Functions. |
-| Cloudflare Pages Functions | Implements the login gate and API, calls Supabase and the Render layout server, and enforces the logged-in user identity. |
-| Cloudflare D1 | Stores generated-design metadata, saved layouts, thumbnails and DXF data, scoped to the logged-in user's id. |
-| Supabase Auth (external) | Creates accounts, verifies email/password credentials, and supplies the user identity used by the middleware. |
-| Render (external) | Hosts the separate ONNX layout server. The first request after its free service sleeps can take about a minute. |
+1. **Outline:** take a photo of a flat's outline drawn on paper (or upload one). If no closed shape is found, you tap the corners.
+2. **Request:** the area in m², the number of bedrooms (1–5) and balcony yes or no.
+3. **Five options:** the layout server draws 30 room maps with our model, cleans them into vector plans, drops the ones that break the rules and sends back the 5 best that differ from each other. You swipe through them: right saves, left skips.
+4. **Gallery:** your saved layouts, with their score and room diagram. In edit mode you can stretch a room or swap the uses of two rooms, and you can download each layout as a DXF for CAD.
 
-The app does not use R2: the small sketch thumbnail and saved DXF data are stored in D1. A visitor creates an account or logs in through the app; there is no shared team-password cookie and no Cloudflare Access login gate.
+If the free model server is asleep, the page says so and tries again by itself (about a minute). If many people ask at once, the server answers "busy" and the page waits and tries again.
 
-## Wednesday diagrams compared with the built app
+## Cloudflare and the other services
 
-The Wednesday design placed the browser, authentication, API, model server and database in a single request flow; the built app follows that flow, with Supabase Auth providing the identity checked by the Pages middleware.
-The live app uses Pages Functions to proxy model requests and D1 for user-owned designs, saved layouts and DXFs; it does not use R2.
-The initial system sketch's team-password cookie was not implemented: access is by an individual Supabase email/password account.
-The production system also handles a sleeping Render server by returning a waking response and retrying, and restricts every saved-layout query to the authenticated user's id.
+| Service | What it does for us | Why |
+|---|---|---|
+| Cloudflare Pages | serves the page (`public/`) | free, fast, deploys from this folder with `wrangler` |
+| Pages Functions | the API (`functions/api/*`) and the login check on every request (`functions/_middleware.js`) | the page never talks to the model or the database itself; the user id always comes from the session, never from the browser |
+| Cloudflare D1 | two tables: `designs` (every request, with a 200 px thumbnail of the sketch) and `saved_layouts` (the plans you saved, with their DXF) | SQL with `WHERE user_id = ?` on every query, so each user only sees their own designs ([`schema.sql`](schema.sql)) |
+| Supabase Auth (outside Cloudflare) | accounts: sign up, log in, refresh, log out | password hashing is too heavy for the free Functions plan (Error 1102); Supabase does it on its own servers |
+| Render (outside Cloudflare) | the layout server with our model, [`../02_server/`](../02_server/) | the model and the geometry need Python, NumPy and ONNX Runtime |
+
+No R2: the thumbnail and the DXF are small enough to be stored as text in D1.
+
+## Wednesday diagrams against the app we built
+
+Our Wednesday diagrams ([`diagrams/`](diagrams/)) planned a React page, a shared team password, a D1 table `options` and R2 for the photos, PNGs and DXFs. We built a plain HTML page, and individual accounts with Supabase Auth replaced the team password, because each user should only see their own designs. R2 was dropped: the thumbnail and the DXF fit in D1, which has two tables, `designs` and `saved_layouts`. Story 2 ("compare later") became the gallery of saved layouts, which works while the model sleeps, as planned. The wake-up step (`/health`, then a calm message and another try) is built as drawn, and a "busy" answer was added for many users at once.
+
+## Run it on your laptop
+
+```bash
+cd 03_app
+npm install
+npm run db:local                        # makes the two tables in a local D1
+echo "SUPABASE_KEY=..." > .dev.vars     # the Supabase anon key (never commit .dev.vars)
+npx wrangler pages dev public           # http://localhost:8788
+```
+
+Deploy: `npx wrangler pages deploy public`. The first time online: `npm run db:remote` and `npx wrangler pages secret put SUPABASE_KEY`.
 
 ## Diagrams
 
-The Wednesday user stories, system diagram and three sequence diagrams are in [`diagrams/`](diagrams/). The final review diagrams and evidence are in [`../04_final/`](../04_final/).
+- Wednesday, before building: [`diagrams/`](diagrams/)
+- The final app: [system](../04_final/diagrams/1_system.md) · [user flow](../04_final/diagrams/2_user_flow.md) · [sequences](../04_final/diagrams/3_sequence.md) · [proofs](../04_final/PROOFS.md)

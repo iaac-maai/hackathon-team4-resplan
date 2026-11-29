@@ -16,7 +16,7 @@ binding = "DB"
 database_name = "hackathon-example-db"
 database_id = "c3031fea-aaee-48b6-b4f5-c906b7f01938"
 
-# No R2 bucket: the sketch thumbnails are stored in D1.
-# The password is NOT here: it is a secret.
-#   Local:  APP_PASSWORD=... in .dev.vars (never commit it)
-#   Online: npx wrangler pages secret put APP_PASSWORD
+# No R2 bucket: the sketch thumbnails and the DXF files are stored in D1.
+# The Supabase key is NOT here: it is a secret.
+#   Local:  SUPABASE_KEY=... in .dev.vars (never commit it)
+#   Online: npx wrangler pages secret put SUPABASE_KEY

@@ -1,359 +1,158 @@
-# hackathon-team4-resplan
+<h1 align="center">Sketcheat</h1>
 
-![Sketcheat turns a photographed outline into five generated layouts](01_autoencoder/figures/62_app_end_to_end.png)
+<p align="center">
+Team 4: from a sketch of a flat's outline to five floor plans<br>
+Daria Basha, Fawad Saleem, Hetashri Kalyani, Luis Wulf<br>
+AI Methods I, hackathon, IAAC MaAI 2026/27 (16 to 20 November 2026)
+</p>
 
-[Generated layout in the app](04_final/proofs/5_layout_option_public.png) · [Saved layout gallery](04_final/proofs/6_gallery_public.png)
+<p align="center">
+<a href="01_autoencoder/"><img alt="Trained with PyTorch" src="https://img.shields.io/badge/trained_with-PyTorch-1b2129?style=flat-square&logo=pytorch&logoColor=white"></a>
+<a href="02_server/"><img alt="Served with ONNX Runtime" src="https://img.shields.io/badge/served_with-ONNX_Runtime-1b2129?style=flat-square&logo=onnx&logoColor=white"></a>
+<a href="https://team4-layout-server.onrender.com"><img alt="Layout server on Render" src="https://img.shields.io/badge/server-Render-1b2129?style=flat-square&logo=render&logoColor=white"></a>
+<a href="03_app/"><img alt="App on Cloudflare Pages with D1" src="https://img.shields.io/badge/app-Cloudflare_Pages_+_D1-1b2129?style=flat-square&logo=cloudflare&logoColor=white"></a>
+<a href="03_app/"><img alt="Accounts with Supabase Auth" src="https://img.shields.io/badge/accounts-Supabase_Auth-1b2129?style=flat-square&logo=supabase&logoColor=white"></a>
+</p>
 
-### Sketcheat screenshots
+An architect at the start of a design has the outline of a flat and a brief: so many square metres, so many bedrooms, a balcony or not. Draw the outline on paper, take a photo, type the brief, and Sketcheat answers with five different floor plans that fit the outline, with rooms, walls, doors and windows in metres, ranked by a score, each one ready to open in CAD as a DXF.
 
-![Generated layout option in Sketcheat](04_final/proofs/5_layout_option_public.png)
+**[Open the app](https://sketcheat-team4.pages.dev)** · [layout server](https://team4-layout-server.onrender.com) · [Monday's model on Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) · [final hand-in](04_final/)
 
-![Saved layout gallery with download controls](04_final/proofs/6_gallery_public.png)
+![The app in five steps: the photo of an outline becomes the model's input, the model draws 30 layouts and the rules keep the 5 best, you swipe through them, each option shows its score and how the rooms connect, and the saved layouts wait in your gallery with their DXF](docs/images/app_tour.gif)
 
-IAAC MaAI – AI Methods hackathon, 16–20 November 2026.
+## The idea
 
-## Team
+The model invents the zoning, and written rules turn it into a clean plan. A conditional VAE, trained on 15,832 flats of ResPlan, has learned where living rooms, bedrooms, bathrooms, kitchens and balconies usually go inside an outline. Give it the outline, the area, the number of bedrooms and the balcony, and every set of 32 random numbers gives another layout. The rules of step 3 straighten the rooms, add walls, doors and windows, drop the layouts that break them (a bedroom under 9 m², no door to the bathroom, the wrong number of bedrooms…) and keep the five best that differ from each other.
 
-- Team 4: Fawad, Hetashree, Daria, Luis
+![From the model's raw picture to a clean plan, stage by stage](01_autoencoder/figures/50_step3_stages.png)
 
-## Links
+From the model's raw picture to the plan the rules make of it. The whole pipeline, step by step, is in [`PIPELINE.md`](PIPELINE.md).
 
-| Part | Where |
-|---|---|
-| Autoencoder (Monday) | [`01_autoencoder/`](01_autoencoder/) · model on Hugging Face: https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae |
-| Layout server, our model (Tuesday) | [`02_server/`](02_server/) · live: https://team4-layout-server.onrender.com |
-| Search server (Tuesday) | [`02_model_server/`](02_model_server/) · live: https://team4-resplan-server.onrender.com |
-| App: page + API + database (Wednesday) | [`03_app/`](03_app/) · live: https://sketcheat-team4.pages.dev (create an account with email + password) |
-
-## Model servers
-
-We run **two** servers on Render (free plan, Frankfurt). Both are defined in [`render.yaml`](render.yaml).
-
-| | Layout server: [`02_server/`](02_server/) | Search server: [`02_model_server/`](02_model_server/) |
-|---|---|---|
-| **What it does** | Generates new floor plans for a given flat outline | Finds existing ResPlan plans that match |
-| **Input** | Photo of the flat's silhouette + area (m²), bedrooms, balcony yes/no | Bedrooms + floor area (sqft) |
-| **Output** | 5 floor plans: rooms, walls, doors, windows (metres), PNG preview, DXF file | 6 plans: room counts, 8 × 8 relationship matrix, scores (circulation, daylight, cross-ventilation, dark rooms, missing door) |
-| **Model** | **Our conditional VAE** trained on ResPlan (ONNX decoder) | No model: a filter on precomputed plan data. `/predict` there is the course's class example, kept as a placeholder |
-| **Built with** | Starlette | Gradio |
-| **API example** | [`02_server/call_api.ipynb`](02_server/call_api.ipynb) | [`02_model_server/call_api.ipynb`](02_model_server/call_api.ipynb) |
-
-Free services sleep after 15 minutes without requests; the first call then takes about one minute.
-
-## The model behind Sketcheat
-
-The app's live layout server uses the **LayoutCVAE v2** artifact in `02_server/model/`: a 32-dimensional conditional VAE decoder that produces eight 128 × 128 maps (living room, bedroom, bathroom, kitchen, balcony, wall, door and window). The decoder is conditioned on the outline mask and the requested area, bedroom count and balcony setting.
+## The model
 
 ```mermaid
 flowchart LR
-  P["Training target<br/>8-channel room map"] --> E["CVAE encoder"]
-  S["Outline mask"] --> E
-  C["Area + bedrooms + balcony"] --> E
-  E --> Z["32-dimensional latent z"]
-  Z --> D["Conditional decoder<br/>condition modulates each layer"]
+  P["Training target<br/>8 room maps, 128 × 128"] --> E["Encoder<br/>(training only)"]
+  S["Silhouette<br/>128 × 128"] --> E
+  C["Condition: bedrooms 1–5+,<br/>balcony, log area"] --> E
+  E --> Z["32 numbers z"]
+  Z --> D["Decoder (ONNX in the app)<br/>sees the silhouette at 8–128 px"]
   S --> D
   C --> D
-  D --> M["128 × 128 × 8 room maps"]
-  I["Photo of outline"] --> O["Photo → silhouette"]
-  O --> D
-  M --> R["Rules, vectorisation,<br/>ranking and DXF"]
+  D --> M["8 maps: living, bedroom, bathroom,<br/>kitchen, balcony, wall, door, window"]
+  M --> R["Step 3: rules, walls, doors,<br/>score, 5 best → DXF"]
+  classDef model fill:#EEEDFE,stroke:#7F77DD,color:#26215C
+  classDef rule fill:#E1F5EE,stroke:#1D9E75,color:#04342C
+  class E,Z,D model
+  class R rule
 ```
 
-At inference, the server samples `z`, sends it with the silhouette and request conditions to the ONNX decoder, then converts and filters its maps into vector plans. The checked-in model configuration records **51 epochs** (best epoch **36**); the loss combines weighted binary cross-entropy, Dice and KL terms.
+In the app only the decoder runs: z is drawn at random, 30 times per request. Two versions of the layout model, on the same data and the same split (12,682 train, 1,580 validation, 1,570 test plans), with the same loss (binary cross-entropy + Dice + β · KL, β = 0.008):
 
-### Training and comparison evidence
+| Network | What changed | Trained | On the same validation requests |
+|---|---|---|---|
+| v1 | conditional VAE | laptop CPU, 28 epochs (best 20), 68 min | bedrooms right in 35% of the raw pictures, 7.8 usable pictures of 30, 5 options for 85% of requests |
+| **v2 (in the app)** | the condition reaches every decoder layer (FiLM), wider decoder at 8–32 px | Colab GPU, 51 epochs (best 36) | bedrooms right in 46%, 9.25 usable of 30, 5 options for 92.5% of requests |
 
-The executed notebook `01_autoencoder/notebook/04_layout_generator.ipynb` contains the training curve for the earlier LayoutCVAE baseline. It is not the per-epoch history of the v2 artifact deployed by the server; that v2 training history is not included in this repository. The v2 configuration does record validation performance, so the results below distinguish the two sources rather than treating them as interchangeable.
+![Monday's three CVAEs and the layout model v1 against v2](01_autoencoder/figures/73_setups_compared.png)
 
-![LayoutCVAE baseline training and validation losses](01_autoencoder/figures/42_cvae_training.png)
+Left: Monday's CVAE in three sizes on the same split; z64 has the lowest test objective, and the bigger z128 does not help. Right: v1 against v2 on the same validation requests, and v2 on the test outlines below. v2 gets the number of bedrooms right more often, so more pictures survive the rules and more requests get five options.
 
-The executed baseline's three beta trials compared the same validation score and raw bedroom-count accuracy. The selected trial used β = 0.008.
+![Training and validation loss of the layout model v1](01_autoencoder/figures/42_cvae_training.png)
+
+The training curve of **v1** ([`04_layout_generator.ipynb`](01_autoencoder/notebook/04_layout_generator.ipynb)). The curve of v2 is not in this repository: v2 was trained on Colab with [`07_layout_generator_v2.ipynb`](01_autoencoder/notebook/07_layout_generator_v2.ipynb), and its training log stayed in that run's Google Drive folder. Its numbers (epochs, best epoch, validation checks) are saved in [`02_server/model/layout_cvae_config.json`](02_server/model/layout_cvae_config.json). Which notebook makes which model is listed in [`01_autoencoder/`](01_autoencoder/README.md#which-notebook-makes-which-model).
+
+## How good the layouts are
+
+We ran the model the app uses (the ONNX file on the server, the same rules, the same 30 pictures per round) on **300 outlines of the test split**, plans never used for training or for choosing the epoch. Each request asks for what the real flat has: its outline, area, bedrooms and balcony ([`09_test_outlines.ipynb`](01_autoencoder/notebook/09_test_outlines.ipynb), results in [`01_autoencoder/results/`](01_autoencoder/results/)).
+
+| 300 test outlines | v2 in the app |
+|---|---|
+| requests with 5 options | **91%** (validation: 92.5%) |
+| requests with at least one option | 98.7% |
+| requests with no option | 4 (1.3%) |
+| drawn pictures that pass the rules | 21% |
+| requests that need a second round of 30 pictures | 26% |
+| score of the best option, median | 0.92 |
+| time per request on a laptop CPU | about 2 s |
+
+![Results on the test outlines by number of bedrooms](01_autoencoder/figures/70_test_outlines.png)
+
+With 1 to 3 bedrooms, about 92% of the requests get five options. With 4 bedrooms it drops to 75% and with 5 to one request of three, and only 10% and 6% of their pictures pass the rules: the training data has few such flats (616 with 4 bedrooms, 192 with 5 or more), and big flats are where the model merges bedrooms. The best option of almost every request scores between 0.85 and 0.96, so the score ranks the options of one request but barely separates a good plan from an acceptable one.
+
+![Why pictures are dropped](01_autoencoder/figures/71_test_drop_reasons.png)
+
+Most pictures are dropped for their shape rather than their zoning: bedrooms and balconies with too many corners, living rooms and kitchens narrower than 1.6 m, bedrooms that are too small. Rooms that are drawn but not connected ("no door to …") come next. These are the places where the model, or the step that straightens its picture, still needs work.
+
+![Three test plans with the model's best option, and three requests that failed](01_autoencoder/figures/72_test_examples.png)
+
+Top two rows: real test plans next to the model's best option for the same outline and the same brief. The model does not copy the real plan; it finds another plausible zoning, with the living room in the middle and the bedrooms on the outside walls. Bottom row: the requests that got no option. They are the extreme outlines: a 340 m² flat with 4 bedrooms and a jagged outline, where the rooms come out with too many corners; a long, narrow 66 m² flat where two bedrooms do not fit; two very small flats (34 and 42 m², 1 bedroom) where the balcony, the bedroom or the bathroom come out too small. These are the cases to fix next, in the model or in the rules.
+
+The score ranks the options (room sizes, doors, windows, rectangular rooms); it is not a check against building rules, accessibility or comfort. No architect has rated the options yet.
+
+## The app
+
+Take or upload a photo of the outline (if no closed shape is found, tap the corners), type the area, bedrooms and balcony, and wait about a minute while the free server wakes up. Then swipe: right saves a layout to your gallery, left skips it. In the gallery you can stretch rooms or swap their uses and download the DXF. Details in [`03_app/`](03_app/).
+
+**Your own account.** Sign up with an email and a password (Supabase Auth keeps the accounts and the password hashes). Every request and every saved layout carries your user id, taken from the session and never from the browser, so nobody else sees your sketches or your plans. The [privacy page](https://sketcheat-team4.pages.dev/privacy) is open to everyone; a test account is in the course hand-in, never in this repository.
+
+## How it works
 
 ```mermaid
-xychart-beta
-  title "LayoutCVAE baseline: validation trial score by beta"
-  x-axis ["0.0005", "0.002", "0.008"]
-  y-axis "Score (higher is better)" 0 --> 1.2
-  bar [1.05, 0.97, 1.09]
+flowchart LR
+  U["Architect<br/>phone or laptop"] -->|"HTTPS"| P["Page<br/>Cloudflare Pages"]
+  P -->|"/api/* with the login cookie"| W["Pages Functions<br/>login check, API"]
+  W -->|"who is this?"| S["Supabase Auth<br/>accounts"]
+  W -->|"/health · /api/design"| R["Layout server on Render<br/>ONNX decoder + rules"]
+  W -->|"SQL, WHERE user_id = ?"| D[("D1<br/>designs · saved_layouts")]
+  classDef you fill:#fbe9e4,stroke:#c93b1b,color:#3d120a
+  classDef part fill:#ffffff,stroke:#1b2129,color:#1b2129
+  classDef store fill:#f4f5f6,stroke:#1b2129,color:#1b2129
+  class U you
+  class P,W,R part
+  class S,D store
 ```
 
-The deployed v2 artifact's saved validation checks report 46% exact bedroom-count agreement, 95% balcony agreement, 54% pixel difference between options, an average of 9.25 rule-usable maps per 30 generated, and five options for 92.5% of validation requests. These are validation checks, not held-out test-set scores.
+The page never talks to the model or the database: the Functions check the session with Supabase, ask the layout server, and keep every request and saved layout in D1. If the server sleeps, the page says so and tries again; if many people ask at once, the server answers "busy" and the page waits in line. Every arrow is mapped to the code in [`04_final/diagrams/1_system.md`](04_final/diagrams/1_system.md).
 
-### Recorded outline test and failure
+## Live parts
 
-The saved live-server API example in [`02_server/call_api.ipynb`](02_server/call_api.ipynb) requested a three-bedroom plan with a balcony. Across two rounds, the server generated 60 maps but only 4 passed its rules; it returned four ranked layouts with scores **0.87, 0.85, 0.84 and 0.84** instead of five. The other maps were rejected for bedroom count/size, balcony, kitchen or bathroom constraints. This is a single end-to-end example, not a held-out test-set aggregate; no broader test-outline score table is committed.
+| Part | Link | Day |
+|---|---|---|
+| Monday's model (CVAE, VAE blend) on Hugging Face | https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae | Monday |
+| Layout server: our layout model (Starlette, ONNX Runtime) | https://team4-layout-server.onrender.com | Tuesday |
+| Search server: ResPlan plans by bedrooms and area (Gradio) | https://team4-resplan-server.onrender.com | Tuesday |
+| App: page, API, D1 | https://sketcheat-team4.pages.dev | Wednesday |
+| Accounts (Supabase Auth), privacy page | the same app | Thursday |
 
-![Raw generated layouts, including failures](01_autoencoder/figures/44_cvae_invented.png)
+The free Render servers sleep after 15 minutes without requests; the first call then takes about a minute.
 
-The filter can reject most generated maps, and some valid-looking candidates still have awkward room arrangements. The scores are ranking heuristics, not architectural compliance checks. Plans need professional review and are not guaranteed to satisfy building codes or functional requirements.
+## Repository
 
-# ResPlan — Conditional Variational Autoencoder
+| Folder | What's in it |
+|---|---|
+| [`01_autoencoder/`](01_autoencoder/) | Monday: the CVAE in three sizes and the VAE blend, the class autoencoder for search and anomalies. Tuesday to Thursday: the layout model v1 and v2, step 3 (the rules) and step 4 (photo → silhouette). After the review: the test on test outlines. Figures, results, and which notebook makes which model |
+| [`02_server/`](02_server/) | the layout server on Render: the API, the ONNX decoder in `model/`, `layout_core.py` and a notebook that calls it |
+| [`02_model_server/`](02_model_server/) | the search server on Render (Gradio): bedrooms and area in, six matching ResPlan plans with their scores out |
+| [`03_app/`](03_app/) | the app on Cloudflare: the page, the Functions, the D1 schema; our Wednesday user stories and diagrams in `03_app/diagrams/` |
+| [`04_final/`](04_final/) | the final hand-in: our three statements, the limitations, the three diagrams of the final app and the proofs |
+| [`docs/images/`](docs/images/) | the animation at the top, made from screenshots of the app and figure 62 |
+| [`impulse/`](impulse/) | our impulse talk on generative AI |
+| [`PIPELINE.md`](PIPELINE.md) | how a sketch becomes five plans, step by step, with the technical details |
 
-## 1. Project Overview
+## Dataset and licence
 
-This project explores the application of generative AI to residential floor-plan design using a Conditional Variational Autoencoder (CVAE).
+[ResPlan](https://github.com/dariabasha/ResPlan): 17,000 residential floor plans from public real-estate listings, as vector geometry with room graphs (we use the copy in Daria's fork; the original is on [Kaggle](https://www.kaggle.com/datasets/resplan/resplan)). Data CC BY 4.0, code MIT. The data isn't in this repository: put `ResPlan.pkl` and `split.json` in `data/`.
 
-The objective is to train a generative model that learns spatial patterns from residential floor plans and generates new floor-plan representations based on learned latent representations and numerical conditioning features.
+Our code is MIT, see [LICENSE](LICENSE).
 
-The project uses the ResPlan dataset, containing approximately 17,000 residential floor plans represented through vector geometry and room connectivity information.
-
-**Use case of the app: layout generator.** An architect draws the outline (silhouette) of a flat, takes a photo of it, and gives the area (m²), the number of bedrooms and balcony yes/no. Our model answers with **5 new floor plans** that fit inside the outline, with rooms, walls, doors and windows, as vectors in metres and as DXF files. See [section 6](#6-use-case-layout-generator).
-
-Monday's use case was VAE latent interpolation (VAE blend) with a first CVAE; the sections 2 to 5 describe that first model.
-
-## 2. Dataset
-
-**Dataset:** ResPlan
-
-**Dataset size:** Approximately 17,000 residential floor plans.
-
-**Input representation:**
-- 14 geometry channels.
-- Raster resolution: 64 × 64 pixels.
-- Three numerical conditioning features:
-  - Net area
-  - Area
-  - Wall depth
-
-The original floor-plan geometry is transformed into multi-channel raster representations for model training.
-
-## Data
-
-- **Dataset:** ResPlan, 17,000 residential floor plans (vector geometry, metric scale)
-- **Source:** https://github.com/dariabasha/ResPlan (fork of the original ResPlan release)
-- **Licence:** CC BY 4.0 for the data. Our code is MIT (see `LICENSE`).
-- The data is **not** in this repository. Put `ResPlan.pkl` in the `data/` folder at the root.
-
-The original dataset https://www.kaggle.com/datasets/resplan/resplan is not included in this repository.
-
-## 3. Methodology
-
-The project follows these stages:
-
-1. Dataset inspection and preparation.
-2. Geometry rasterisation into 14 channels.
-3. Numerical feature preprocessing.
-4. Training, validation and test splitting.
-5. Conditional VAE architecture development.
-6. Training and comparison of three latent configurations.
-7. Reconstruction and latent-space interpolation.
-8. ONNX model export and validation.
-
-### Model architecture
-
-The Conditional VAE consists of:
-- An encoder that learns a compressed latent representation.
-- A latent sampling mechanism.
-- A decoder conditioned on numerical features.
-- A reconstruction and KL-divergence loss.
-
-The model receives a floor-plan representation and its numerical conditioning features and learns to reconstruct the input.
-
-## 4. Experimental Configurations
-
-Three configurations were trained using the same dataset split.
-
-| Model | Latent Dimension | Parameters |
-|---|---:|---:|
-| CVAE_z32 | 32 | 1.92M |
-| CVAE_z64 | 64 | 2.32M |
-| CVAE_z128 | 128 | 3.11M |
-
-### Model comparison
-
-| Model | Training Time | Test Objective | Reconstruction Loss | KL Divergence |
-|---|---:|---:|---:|
-| CVAE_z32 | 205.52 | 205.51 | 7.21 |
-| CVAE_z64 | 187.84 | 187.82 | 15.88 |
-| CVAE_z128 | 196.96 | 196.94 | 22.79 |
-
-Validation objectives and training times should be taken from the saved training histories.
-
-### Results and interpretation
-
-CVAE_z64 achieved the lowest reported test objective among the three configurations.
-
-The results indicate that increasing latent dimensionality does not necessarily improve reconstruction performance.
-
-The larger latent representation of CVAE_z128 did not produce a better test result than CVAE_z64.
-
-Model selection is based on validation performance, while the test set is used for final evaluation.
-
-## 5. Visual Results
-
-### Dataset representation
-
-![Dataset channels](01_autoencoder/figures/dataset_channels.png)
-
-### Training performance
-
-**CVAE z32**
-
-![CVAE z32 training history](01_autoencoder/figures/CVAE_z32_training_history.png)
-
-**CVAE z64**
-
-![CVAE z64 training history](01_autoencoder/figures/CVAE_z64_training_history.png)
-
-**CVAE z128**
-
-![CVAE z128 training history](01_autoencoder/figures/CVAE_z128_training_history.png)
-
-### Reconstruction
-
-![Original and reconstructed floor plan](01_autoencoder/figures/cvae_z64_reconstruction.png)
-
-The model captures some room configurations and spatial patterns. However, reconstructed geometry remains blurry, and architectural details are not consistently preserved.
-
-### Latent interpolation
-
-![CVAE latent interpolation](01_autoencoder/figures/cvae_z64_latent_blend.png)
-
-Latent interpolation explores transitions between learned floor-plan representations. This demonstrates the model's potential as a generative design exploration tool.
-
-## 6. Use case: layout generator
-
-**Who:** an architect at the start of a design. **Input:** a photo of the flat's silhouette, the area (m²), the number of bedrooms (1–5) and balcony yes/no. **Output:** 5 different floor plans that fit the silhouette, ranked by a score, with a PNG preview and a DXF file each.
-
-How it works (notebooks [`04_layout_generator.ipynb`](01_autoencoder/notebook/04_layout_generator.ipynb) to [`06_photo_to_silhouette.ipynb`](01_autoencoder/notebook/06_photo_to_silhouette.ipynb), code in `layout_core.py`):
-
-1. **Photo → silhouette:** the photo is turned into the outline of the flat.
-2. **Model:** a second, conditional VAE (**LayoutCVAE**, latent size 32) trained on about 15,000 clean ResPlan plans. Its decoder gets a random code + the silhouette (seen at 8 to 128 px) + the request (bedrooms, balcony, area) and draws a 128 × 128 room map: living, bedroom, bathroom, kitchen, balcony, wall, door, window. Another random code gives another layout.
-3. **Clean-up and choice:** the server draws 30 room maps, turns them into clean vector plans, drops the ones that break the rules (for example a bedroom under 9 m²), and keeps the 5 best that differ from each other.
-
-The model runs as ONNX on the layout server: https://team4-layout-server.onrender.com ([`02_server/`](02_server/)).
-
-**Limits:** the deployed v2 model's saved validation checks show the requested bedroom count exactly in 46% of raw maps and the balcony correctly in 95%. Cleanup rejects maps that fail rules; the recorded server example returned only 4 options after generating 60 maps. The plans are a starting point for the architect, not a checked design.
-
-### Monday: VAE blend
-
-Monday's use case explored interpolation between two learned floor-plan representations with the first CVAE.
-
-Two floor plans are encoded into latent vectors. Intermediate latent representations are generated by interpolating between these vectors and passing them through the decoder.
-
-This provides a way to explore variations in learned residential spatial configurations.
-
-The output is a generated multi-channel floor-plan representation, not an editable CAD or BIM drawing.
-
-## 7. Model Export and Deployment
-
-The selected PyTorch model is exported to ONNX for portable inference.
-
-The deployment files are stored in `model_app/`.
-
-```text
-model_app/
-├── resplan_cvae.onnx
-├── config.json
-└── example_inputs/
-    ├── floorplan_01.npy
-    ├── floorplan_02.npy
-    ├── floorplan_03.npy
-    ├── condition_01.npy
-    ├── condition_02.npy
-    └── condition_03.npy
-```
-
-ONNX Runtime is used for model inference.
-
-**Hugging Face model:** https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae
-
-## 8. How to Run
-
-### Environment
-
-The project uses Python and PyTorch.
-
-Install the required packages using the project's environment configuration.
-
-The main notebook is:
-
-`notebook/02_autoencoder_clean_audited.ipynb`
-
-Open the notebook in Jupyter or VS Code and execute its cells in order.
-
-The notebook covers:
-- Dataset preparation
-- Model training
-- Model evaluation
-- Reconstruction
-- Latent interpolation
-- ONNX export and validation
-
-The original dataset must be obtained separately.
-
-## 9. Limitations
-
-- Reconstructed floor plans are not consistently geometrically precise.
-- Doors, windows and wall boundaries may be blurred or incomplete.
-- Generated layouts are not guaranteed to satisfy architectural regulations or functional requirements.
-- The output is a raster representation rather than editable CAD/BIM geometry.
-- Further work is required to improve spatial consistency and architectural validity.
-
-The model should therefore be considered an exploratory generative design tool rather than an automated architectural plan-production system.
-
-## 10. Repository Structure
-
-```text
-01_autoencoder/
-├── README.md
-├── notebook/
-│   └── autoencoder.ipynb
-├── figures/
-├── model_app/
-│   ├── resplan_cvae.onnx
-│   ├── config.json
-│   └── example_inputs/
-└── slides/
-```
-
-## 11. References and Links
-
-- Dataset: https://www.kaggle.com/datasets/resplan/resplan
-- GitHub repository: https://github.com/iaac-maai/hackathon-team4-resplan
-- Hugging Face model: https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae
-- Layout server (our model): https://team4-layout-server.onrender.com
-- Search server: https://team4-resplan-server.onrender.com
-
----
-
-*IAAC Hackathon — Conditional Variational Autoencoder for Residential Floor Plans.*
-
-
-## 12. AI usage disclosure
+## AI usage
 
 | | |
 |---|---|
-| **Tools** | ChatGPT, Claude |
-| **Why** | To support understanding of the CVAE workflow, explore implementation approaches, troubleshoot code, interpret model results, and prepare the project documentation and submission materials. |
-| **Where** | **Monday:** Claude created the initial empty repository structure, including folders, `.gitignore`, `LICENSE`, and the README template. ChatGPT supported understanding the assignment requirements, dataset structure, autoencoder concepts, and the CVAE implementation. **Tuesday–Thursday:** ChatGPT was used as a learning and development assistant to help with implementation questions, debugging, model evaluation, result interpretation, and preparation of documentation. |
-| **How** | AI tools were used for explanations, coding assistance, troubleshooting, and documentation support. Suggested code and explanations were reviewed and adapted during implementation. Model training, experiments, evaluation, and final decisions were carried out as part of the team's project workflow. AI-generated suggestions were not treated as automatically correct; outputs were checked against the code, experiment results, and assignment requirements. |
+| **Tools** | ChatGPT, Claude, Claude Code (agent), GitHub Copilot coding agent |
+| **Why** | to understand the CVAE workflow and a dataset that was new to us, to write and debug code faster, and for first drafts of the texts |
+| **Where** | Monday: Claude made the empty repository structure (folders, `.gitignore`, `LICENSE`, README template); ChatGPT helped with the assignment, the dataset, autoencoder concepts and the CVAE code. Tuesday to Thursday: implementation questions, debugging, model evaluation, reading the results and the documentation. After the review: the Copilot coding agent drafted the hand-in texts and the clean-up (pull request #3); Claude Code wrote the test notebook `09_test_outlines.ipynb`, the animation at the top, this README and a draft of the three statements, which we checked and rewrote |
+| **How** | suggested code and texts were reviewed and adapted, never taken as correct by themselves. We checked them against the code, the notebook outputs and the assignment: tensor sizes, the validation checks every epoch, our own sketches in the app, `/api/saved` without a session (401), and every number in the texts against the notebook that made it |
 
-**Lessons learned:** AI tools were useful for accelerating development and making unfamiliar concepts easier to understand. However, their suggestions still required verification. In particular, debugging, checking tensor dimensions, validating model outputs, and interpreting evaluation metrics required direct testing. We learned to use AI as an assistant for understanding and problem-solving rather than relying on it as a substitute for technical judgement.
-
-## App and hand-in (Friday 10:00)
-
-- App: https://sketcheat-team4.pages.dev (create an account with email + password; course test account details are distributed separately)
-- Layout model server: https://team4-layout-server.onrender.com/health
-- Search server: https://team4-resplan-server.onrender.com
-- Hugging Face model (Monday autoencoder): https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae
-- Diagrams: [system](04_final/diagrams/1_system.md) · [user flow](04_final/diagrams/2_user_flow.md) · [sequences](04_final/diagrams/3_sequence.md) · [Wednesday diagrams and user stories](03_app/diagrams/)
-- Proofs: [04_final/PROOFS.md](04_final/PROOFS.md)
-- Privacy: https://sketcheat-team4.pages.dev/privacy.html
-- Accounts: email + password via Supabase Auth; each user sees only their own designs ([proofs](04_final/PROOFS.md))
-
-### What is clear
-
-The model can turn a photographed outline and a small set of requirements into several editable vector-layout candidates. The rules and ranking make the output more usable, but do not replace architectural judgement.
-
-### What is still unclear
-
-We have not established how reliably the generator works across a broad, held-out set of unusual outlines, and a high ranking score does not tell us whether a plan is comfortable, accessible or code-compliant.
-
-### What we would do next
-
-We would publish and version the exact deployed layout model on Hugging Face, then evaluate it on a documented held-out set of varied outlines with architects reviewing the plans and the failure cases.
-
-### Hosting status
-
-The live server currently loads its ONNX artifact from `02_server/model/`; the layout ONNX has not yet been published to Hugging Face. The linked Hugging Face repository is the Monday autoencoder model, not the live layout model. Do not remove the checked-in ONNX or switch the server to a Hugging Face URL until the layout artifact has actually been uploaded and verified.
+**Lessons learned:** the model alone was not enough. Its raw pictures get the number of bedrooms right less than half of the time; the rules and a test on outlines the model never saw told us more than the loss curve. AI drafts of documentation need the same checking as AI code: a diagram can describe the system that was planned, not the one that was built.

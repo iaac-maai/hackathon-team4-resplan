@@ -15,16 +15,28 @@ A Conditional Variational Autoencoder (CVAE) trained on residential floor plans 
 | **Name** | ResPlan |
 | **Size** | about 17,000 residential floor plans |
 | **Source** | https://github.com/dariabasha/ResPlan (fork of the original release, https://www.kaggle.com/datasets/resplan/resplan) |
-| **Licence** | see the [root README](../README.md#data) |
+| **Licence** | CC BY 4.0 (data), see the [root README](../README.md#dataset-and-licence) |
 | **Input** | 14 geometry channels, rasterised to 64 × 64 px, plus 3 conditions (net area, area, wall depth) |
 
-The data is not in this repository. Put `ResPlan.pkl` in the `data/` folder at the root.
+## Which notebook makes which model
 
-## Training notebooks and deployed models
+| Notebook | What it does | Makes | Used by |
+|---|---|---|---|
+| [`01_dataset_inspection.ipynb`](notebook/01_dataset_inspection.ipynb) | looks at ResPlan: rooms, sizes, odd plans | figures `00_*` | understanding the data |
+| [`01_clean_data.ipynb`](notebook/01_clean_data.ipynb) | repairs shapes, tags plans with problems | `ResPlan_clean.pkl`, [`plan_tags.csv`](plan_tags.csv) | notebooks 03, 04 and 09 |
+| [`02_autoencoder_clean_audited.ipynb`](notebook/02_autoencoder_clean_audited.ipynb) | Monday: the CVAE in three sizes (z32, z64, z128), VAE blend | `resplan_cvae.onnx` | [Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) |
+| [`02_train_ae.ipynb`](notebook/02_train_ae.ipynb) | a first autoencoder on 64 × 64 room maps (a trial) | nothing kept | – |
+| [`autoencoder.ipynb`](notebook/autoencoder.ipynb) | the class autoencoder on ResPlan: similarity search and anomaly detection | `anomaly_ae.onnx` | the search server, [`02_model_server/`](../02_model_server/) |
+| [`03_make_tensors.ipynb`](notebook/03_make_tensors.ipynb) | room counts, relation matrices, daylight and circulation scores | `search_index.npz` | the search server |
+| [`04_layout_generator.ipynb`](notebook/04_layout_generator.ipynb) | the layout model **v1**: room maps of 15,832 clean plans, a conditional VAE, its training | `generator_maps_128px.npz`, `layout_cvae.pt` (v1) | notebook 07 (v1 is the starting point and the baseline of v2) |
+| [`05_layout_to_vector.ipynb`](notebook/05_layout_to_vector.ipynb) | step 3: the model's pictures become clean vector plans, rules and score | `layout_core.py` | the layout server |
+| [`06_photo_to_silhouette.ipynb`](notebook/06_photo_to_silhouette.ipynb) | step 4: a photo of a hand sketch becomes the silhouette | `layout_core.py` | the layout server |
+| [`07_layout_generator_v2.ipynb`](notebook/07_layout_generator_v2.ipynb) | the layout model **v2**, the one in the app: trained on Colab (GPU) | `layout_cvae_v2.pt`, its training log, `layout_cvae_config.json` | the layout server, through `02_server/publish.py` → `02_server/model/layout_decoder.onnx` |
+| [`09_test_outlines.ipynb`](notebook/09_test_outlines.ipynb) | **the test**: the deployed ONNX model and rules on 300 test outlines | figures `70`–`73`, [`results/`](results/) | the [root README](../README.md#how-good-the-layouts-are) |
 
-The Monday CVAE results documented here come from [`notebook/02_autoencoder_clean_audited.ipynb`](notebook/02_autoencoder_clean_audited.ipynb). The executed layout-model training notebook is [`notebook/04_layout_generator.ipynb`](notebook/04_layout_generator.ipynb); it contains the v1 baseline. The checked-in server configuration identifies the deployed artifact as LayoutCVAE v2, and `02_server/publish.py` exports a decoder to ONNX. The v2 source weights and per-epoch training history are not present in this checkout, so the baseline notebook's loss plot must not be read as the deployed v2 history or as a reproducible source for that artifact.
+**About notebook 07.** We ran it on Colab with a GPU and took the exported model from it, but we did not save the notebook with its outputs. The weights (`layout_cvae_v2.pt`) and the per-epoch training log (`layout_cvae_v2_training.json`) stayed in the Google Drive folder of that run (`team4_v2/v2/`), not in this repository. The numbers it saved are in [`02_server/model/layout_cvae_config.json`](../02_server/model/layout_cvae_config.json) (51 epochs, best epoch 36, the validation checks of v1 and v2 on the same requests). We keep the notebook because it is the code that made the model in the app; to see its training curve again it has to be re-run on a GPU. To replace that missing test we wrote notebook 09, which runs the deployed ONNX file itself on test plans. `08_layout_generator_v3.ipynb` (a v3 that was never trained) was removed.
 
-Open the relevant notebook in Jupyter or VS Code and run its cells in order. The ResPlan dataset and model checkpoints are not included in this repository. The unrun v2/v3 experiment notebooks were removed rather than presented as completed experiments.
+The data is not in this repository: put `ResPlan.pkl` and `split.json` from https://github.com/dariabasha/ResPlan in `data/` at the root.
 
 ## Setups compared (same split)
 
@@ -42,9 +54,13 @@ CVAE_z64 has the lowest test objective. A bigger latent space (z128) did not imp
 
 ![CVAE latent interpolation](figures/cvae_z64_latent_blend.png)
 
-More figures (training curves for all three setups) are in the [root README](../README.md#5-visual-results) and in [`figures/`](figures/).
+![Dataset channels](figures/dataset_channels.png)
 
-The three curves above compare Monday CVAE variants only; the app's separate layout-model metrics and artifacts are documented in the [root README](../README.md#the-model-behind-sketcheat) and [`PIPELINE.md`](../PIPELINE.md).
+| CVAE z32 | CVAE z64 | CVAE z128 |
+|---|---|---|
+| ![](figures/CVAE_z32_training_history.png) | ![](figures/CVAE_z64_training_history.png) | ![](figures/CVAE_z128_training_history.png) |
+
+These are the Monday CVAEs only. The layout model behind the app, its comparison with v1 and its test are in the [root README](../README.md#the-model) and [`PIPELINE.md`](../PIPELINE.md).
 
 ## Limitations
 
