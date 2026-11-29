@@ -41,7 +41,7 @@ Output: `maps`, `n × 8 × 128 × 128`.
 - **Data:** [ResPlan](https://github.com/dariabasha/ResPlan) (CC BY 4.0), 17,000 residential plans; 15,832 after cleaning (outliers with no kitchen, over 300 m² or under 30 m² removed). Split by plan: 12,682 train, 1,580 validation, 1,570 test. Augmentation: random flips.
 - **Network:** a conditional VAE. The encoder (training only) sees the room maps, the silhouette and the brief; the decoder sees z, the silhouette at 8 to 128 px and the brief. In v2 the brief reaches every decoder block through FiLM (a learned scale and shift per channel).
 - **Loss:** binary cross-entropy + Dice on the 8 maps, + β · KL with β = 0.008 and free bits 0.1.
-- **Training:** Colab GPU, 51 epochs, best validation epoch 36. Notebook: [`07_layout_generator_v2.ipynb`](https://github.com/iaac-maai/hackathon-team4-resplan/tree/main/01_autoencoder/notebook). Exported to ONNX (opset 17) with [`02_server/publish.py`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/main/02_server/publish.py).
+- **Training:** Colab GPU, 51 epochs, best validation epoch 36. Notebook: [`07_layout_generator_v2.ipynb`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/d32a8ccd1638aa535ab8beaf4e68aeaa44bb6891/01_autoencoder/notebook/07_layout_generator_v2.ipynb). Training chart and per-epoch log: [`74_v2_training.png`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/main/01_autoencoder/figures/74_v2_training.png), [`layout_cvae_v2_training.json`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/main/01_autoencoder/results/layout_cvae_v2_training.json). Exported to ONNX (opset 17) with [`02_server/publish.py`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/main/02_server/publish.py).
 
 ## How good it is
 

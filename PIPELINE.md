@@ -63,7 +63,7 @@ In one sentence: **the model invents the zoning, and the rules turn it into a cl
 - First, 3 short trials to choose β (4 epochs on 40% of the data each): about **11 minutes**.
 - Then the full training: up to 40 epochs, stopped when the score did not improve for 8 epochs. It stopped after **28 epochs**, best at epoch 20: **68 minutes**, about 2 minutes per epoch.
 
-**The model in the app: v2.** The numbers above and below are for **v1**, the first version. The app runs **v2** ([`07_layout_generator_v2.ipynb`](01_autoencoder/notebook/07_layout_generator_v2.ipynb), trained on a Colab GPU, 51 epochs, best epoch 36): the same data, inputs and outputs, but the condition reaches every layer of the decoder (FiLM) and the decoder is wider at 8–32 px. On the same validation requests v2 gets the bedrooms right in 46% of the raw pictures (v1: 35%), keeps 9.25 usable pictures of 30 (v1: 7.8) and gives 5 options for 92.5% of the requests (v1: 85%). Its test on outlines it never saw is in [`09_test_outlines.ipynb`](01_autoencoder/notebook/09_test_outlines.ipynb) and in the [root README](README.md#how-good-the-layouts-are).
+**The model in the app: v2.** The numbers above and below are for **v1**, the first version. The app runs **v2** ([`07_layout_generator_v2.ipynb`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/d32a8ccd1638aa535ab8beaf4e68aeaa44bb6891/01_autoencoder/notebook/07_layout_generator_v2.ipynb), now only in the git history; trained on a Colab GPU, 51 epochs, best epoch 36; [training chart](01_autoencoder/figures/74_v2_training.png)): the same data, inputs and outputs, but the condition reaches every layer of the decoder (FiLM) and the decoder is wider at 8–32 px. On the same validation requests v2 gets the bedrooms right in 46% of the raw pictures (v1: 35%), keeps 9.25 usable pictures of 30 (v1: 7.8) and gives 5 options for 92.5% of the requests (v1: 85%). Its test on outlines it never saw is in [`09_test_outlines.ipynb`](01_autoencoder/notebook/09_test_outlines.ipynb) and in the [root README](README.md#how-good-the-layouts-are).
 
 **How well v1 works (validation plans the model never saw)**
 - The balcony is as asked in **99%** of the pictures.
@@ -76,7 +76,7 @@ In one sentence: **the model invents the zoning, and the rules turn it into a cl
 | Step | What | Code |
 |---|---|---|
 | Training | room maps from ResPlan, conditional VAE v1 | `01_autoencoder/notebook/04_layout_generator.ipynb` |
-| Training v2 (in the app) | the same, condition at every decoder layer, on Colab | `01_autoencoder/notebook/07_layout_generator_v2.ipynb` |
+| Training v2 (in the app) | the same, condition at every decoder layer, on Colab | [`07_layout_generator_v2.ipynb`](https://github.com/iaac-maai/hackathon-team4-resplan/blob/d32a8ccd1638aa535ab8beaf4e68aeaa44bb6891/01_autoencoder/notebook/07_layout_generator_v2.ipynb) (git history), log in `01_autoencoder/results/layout_cvae_v2_training.json` |
 | Test | the deployed model on 300 test outlines | `01_autoencoder/notebook/09_test_outlines.ipynb` |
 | Step 2 + 3 | the model's pictures → clean vector plans | `01_autoencoder/notebook/05_layout_to_vector.ipynb` (figure 50 shows the raw model output next to the final plan) |
 | Step 4 | photo → silhouette, and the whole app end to end | `01_autoencoder/notebook/06_photo_to_silhouette.ipynb` |

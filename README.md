@@ -58,9 +58,13 @@ In the app only the decoder runs: z is drawn at random, 30 times per request. Tw
 
 Left: Monday's CVAE in three sizes on the same split; z64 has the lowest test objective, and the bigger z128 does not help. Right: v1 against v2 on the same validation requests, and v2 on the test outlines below. v2 gets the number of bedrooms right more often, so more pictures survive the rules and more requests get five options.
 
+![Training of the layout model v2, the one in the app](01_autoencoder/figures/74_v2_training.png)
+
+The training of **v2**, the model in the app (51 epochs on a Colab GPU, best epoch 36), on the validation plans. From left to right: the rebuilding error (binary cross-entropy and Dice, lower is better), the KL term (how much information the latent code carries), how often the generated picture has the number of bedrooms and the balcony that were asked for (the dashed line is v1), and the score used to choose the best epoch (red line). The chart and the per-epoch log, with the training loss of every epoch, were saved by the Colab run: [`01_autoencoder/results/layout_cvae_v2_training.json`](01_autoencoder/results/layout_cvae_v2_training.json). The run's settings and validation checks are in [`02_server/model/layout_cvae_config.json`](02_server/model/layout_cvae_config.json).
+
 ![Training and validation loss of the layout model v1](01_autoencoder/figures/42_cvae_training.png)
 
-The training curve of **v1** ([`04_layout_generator.ipynb`](01_autoencoder/notebook/04_layout_generator.ipynb)). The curve of v2 is not in this repository: v2 was trained on Colab with [`07_layout_generator_v2.ipynb`](01_autoencoder/notebook/07_layout_generator_v2.ipynb), and its training log stayed in that run's Google Drive folder. Its numbers (epochs, best epoch, validation checks) are saved in [`02_server/model/layout_cvae_config.json`](02_server/model/layout_cvae_config.json). Which notebook makes which model is listed in [`01_autoencoder/`](01_autoencoder/README.md#which-notebook-makes-which-model).
+The training curve of **v1**, the baseline ([`04_layout_generator.ipynb`](01_autoencoder/notebook/04_layout_generator.ipynb)). Which notebook makes which model is listed in [`01_autoencoder/`](01_autoencoder/README.md#which-notebook-makes-which-model).
 
 ## How good the layouts are
 
