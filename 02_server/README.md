@@ -121,7 +121,7 @@ Do not install `requirements.txt` in the notebooks' environment: its `opencv-pyt
 
 ## Good to know
 
-- One request is answered at a time. If fewer than 5 options are found in 30 pictures, the server draws 30 more. Settings (environment variables): `N_GENERATE` (30), `MAX_ROUNDS` (2), `CHUNK` (10 pictures at a time, to save memory), `THREADS` (1).
+- One whole request (photo, outline, model, rules) is answered at a time; the others wait in line. When `MAX_WAITING` requests are already waiting, a new one gets `503 {busy: true}` at once and the app tries again after 15 s. (Before, 10 users at the same time filled the 512 MB of the free Render server and it crashed.) If fewer than 5 options are found in 30 pictures, the server draws 30 more. Settings (environment variables): `N_GENERATE` (30), `MAX_ROUNDS` (2), `CHUNK` (10 pictures at a time, to save memory), `THREADS` (1), `MAX_WAITING` (6).
 - The rules (wall thickness, smallest bedroom, one kitchen...) are in `SETTINGS` at the top of `layout_core.py`. After a change, run `publish.py` again and push.
 - The server draws its own random numbers, so `seed=0` does not give the same plans as the notebooks.
 - `Dockerfile` is only for hosts that run Docker; Render does not use it.

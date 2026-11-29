@@ -24,12 +24,17 @@ N_GENERATE = int(os.environ.get("N_GENERATE", 30))       # pictures the model dr
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", 2))         # fewer than 5 options after one round: one more round
 CHUNK = int(os.environ.get("CHUNK", 10))                  # pictures drawn at the same time (less memory)
 THREADS = int(os.environ.get("THREADS", 1))               # CPU threads for the model (the free Render server has 0.1 CPU)
+MAX_WAITING = int(os.environ.get("MAX_WAITING", 6))       # requests allowed in line; more -> "busy" (the app tries again)
 AREA_RANGE = (25.0, 400.0)                                 # m2 accepted (the training flats: about 60-270 m2)
 LAYOUT_KEYS = ["walls", "doors", "windows", "rails", "entrance", "outline"]
 
 
 class InputError(ValueError):
     """A wrong value sent by the app (answered with HTTP 400)."""
+
+
+class Busy(RuntimeError):
+    """Too many requests in line (answered with HTTP 503 and busy=true: the app waits and tries again)."""
 
 
 def check_inputs(area_m2, bedrooms, balcony):
@@ -160,7 +165,10 @@ class Designer:
         self.area_mean = self.config["condition"]["area_mean"]
         self.area_std = self.config["condition"]["area_std"]
         self.device, self.model = device, None
-        self.lock = threading.Lock()                   # one request at a time (PyTorch and matplotlib share memory)
+        # One WHOLE request at a time (photo, outline, model, rules), so many users at once do not fill the
+        # memory (the free Render server has 512 MB; 10 requests side by side made it crash). The others wait in line.
+        self.lock = threading.RLock()
+        self.waiting, self.count_lock = 0, threading.Lock()
         if generate is not None:
             self._generate = generate
             return
@@ -177,9 +185,29 @@ class Designer:
     def info(self):
         return {"model": "LayoutCVAE decoder (Team 4, trained on ResPlan), ONNX", "device": self.device,
                 "bedrooms": [1, lc.BED_MAX], "area_m2": list(AREA_RANGE), "pictures_per_round": N_GENERATE,
+                "in_line": self.waiting, "max_in_line": MAX_WAITING,
                 "settings": {k: v for k, v in lc.SETTINGS.items() if not isinstance(v, dict)}}
 
-    def from_photo(self, photo, area_m2, bedrooms, balcony, seed=0, dxf=True, preview=True):
+    def _in_line(self, fn, *args):
+        # wait for our turn; if the line is already long, say "busy" at once instead of making it longer
+        with self.count_lock:
+            if self.waiting >= MAX_WAITING:
+                raise Busy(f"{self.waiting} requests are already in line")
+            self.waiting += 1
+        try:
+            with self.lock:
+                return fn(*args)
+        finally:
+            with self.count_lock:
+                self.waiting -= 1
+
+    def from_photo(self, *args, **kwargs):
+        return self._in_line(lambda: self._from_photo(*args, **kwargs))
+
+    def from_taps(self, *args, **kwargs):
+        return self._in_line(lambda: self._from_taps(*args, **kwargs))
+
+    def _from_photo(self, photo, area_m2, bedrooms, balcony, seed=0, dxf=True, preview=True):
         # photo: the bytes of the uploaded file
         area_m2, bedrooms, balcony = check_inputs(area_m2, bedrooms, balcony)
         start = time.time()
@@ -197,7 +225,7 @@ class Designer:
         result["seconds"] = round(time.time() - start, 2)
         return result
 
-    def from_taps(self, points, area_m2, bedrooms, balcony, seed=0, dxf=True, preview=True):
+    def _from_taps(self, points, area_m2, bedrooms, balcony, seed=0, dxf=True, preview=True):
         # points: the corners the user tapped on the photo, in order: [[x, y], ...] in pixels, y down
         area_m2, bedrooms, balcony = check_inputs(area_m2, bedrooms, balcony)
         p = np.asarray(points, dtype=float)

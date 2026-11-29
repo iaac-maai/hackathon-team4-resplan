@@ -35,6 +35,7 @@ export async function onRequestPost({ request, env, data }) {
       error: "The layout model is waking up (the free server sleeps after 15 minutes). Please try again in about a minute.",
       detail: String(err) }, { status: 503 });
   }
+  if (answer.busy) return Response.json(answer, { status: 503 }); // many users at once: the page waits and tries again
   if (!answer.ok) return Response.json(answer); // e.g. no closed shape in the photo: nothing to save
 
   // 2. One row in D1, owned by the logged-in user (id from the session, never from the browser). The "?" placeholders keep user input out of the SQL text

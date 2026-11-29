@@ -137,6 +137,9 @@ async def _run(fn, *args):
         result = await run_in_threadpool(fn, *args)
     except service.InputError as e:
         return _error(str(e))
+    except service.Busy as e:                          # too many users at once: the app waits and tries again
+        return JSONResponse({"ok": False, "busy": True, "error": f"The server is busy ({e}). Please try again soon."},
+                            status_code=503)
     except Exception as e:
         traceback.print_exc()
         return _error(f"server error: {type(e).__name__}: {e}", 500)

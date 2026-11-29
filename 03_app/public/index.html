@@ -560,7 +560,7 @@ function miniFrame() {
   svg.querySelector(".walk").setAttribute("d", d);
   MINI.n = Math.min(30, MINI.n + 1 + Math.floor(Math.random() * 2)); MINI.k++;
   const step = (document.querySelector("#loaderSteps li.ld-now") || {}).dataset?.k;
-  $("loaderCount").textContent = LOADER.waking ? "starting the model…"
+  $("loaderCount").textContent = LOADER.busy ? "in line…" : LOADER.waking ? "starting the model…"
     : step === "check" ? `checking ${(MINI.k * 3) % 30 + 1} of 30` : step === "pick" ? "ranking…" : `layout ${MINI.n} of 30`;
 }
 function startMini() { $("loaderPlan").innerHTML = ""; MINI.n = 0; miniFrame(); MINI.timer = setInterval(miniFrame, 1300); }
@@ -591,7 +591,7 @@ function showLoader() {
   }, 7000);
   LOADER.timer = setInterval(() => {
     const sec = Math.round((Date.now() - LOADER.t0) / 1000);
-    $("loaderTime").textContent = `${sec} s · ` + (LOADER.waking ? "the free server needs about a minute to start" : "usually about a minute");
+    $("loaderTime").textContent = `${sec} s · ` + (LOADER.busy ? "waiting for the people before you" : LOADER.waking ? "the free server needs about a minute to start" : "usually about a minute");
     if (LOADER.waking) return;                       // the steps wait until the server answers
     if (sec >= 3 && sec < 25) loaderStep("draw");
     else if (sec >= 25 && sec < 50) loaderStep("check");
@@ -599,7 +599,8 @@ function showLoader() {
   }, 1000);
 }
 function loaderWaking() { LOADER.waking = true; $("loaderTitle").textContent = "Waking up the model…"; loaderStep("wake"); }
-function loaderAwake() { if (LOADER.waking) { LOADER.waking = false; LOADER.t0 = Date.now() - 3000; $("loaderTitle").textContent = "Your layouts are on the way"; loaderStep("draw"); } }
+function loaderBusy() { LOADER.waking = LOADER.busy = true; $("loaderTitle").textContent = "Many people are using Sketcheat right now. You are in line…"; loaderStep("wake"); }
+function loaderAwake() { if (LOADER.waking) { LOADER.waking = LOADER.busy = false; LOADER.t0 = Date.now() - 3000; $("loaderTitle").textContent = "Your layouts are on the way"; loaderStep("draw"); } }
 function hideLoader(done) {
   clearInterval(LOADER.timer); clearInterval(LOADER.factTimer); stopMini();
   if (done) { loaderStep("pick"); document.querySelectorAll("#loaderSteps li").forEach((li) => (li.className = li.className && "ld-done")); $("loaderBar").style.width = "100%"; }
@@ -618,8 +619,9 @@ async function generate() {
     const photo = await shrink(lastFile), thumb = await thumbnail(lastFile);
     const ask = { area: $("area").value, bedrooms: $("bedrooms").value, balcony };
     let answer;
-    // if the model was asleep, the server says "waking": try again quietly a few times
-    for (let attempt = 0; attempt < 5; attempt++) {
+    // if the model was asleep, the server says "waking"; if many people use it at once, "busy":
+    // try again quietly (up to about 10 minutes)
+    for (let attempt = 0, wakes = 0; attempt < 40 && wakes < 6; attempt++) {
       const form = new FormData();
       form.append("photo", photo, "sketch.jpg");
       form.append("area_m2", ask.area);
@@ -628,8 +630,8 @@ async function generate() {
       form.append("seed", seed);
       form.append("thumb", thumb);
       answer = await (await fetch("/api/design", { method: "POST", body: form })).json();
-      if (!answer.waking) break;
-      loaderWaking();
+      if (!answer.waking && !answer.busy) break;
+      if (answer.busy) loaderBusy(); else { loaderWaking(); wakes++; }
       await new Promise((r) => setTimeout(r, 15000));
       loaderAwake();
     }
