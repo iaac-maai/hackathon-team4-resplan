@@ -15,7 +15,7 @@ An architect at the start of a design has the outline of a flat and a brief. The
 | App | https://sketcheat-team4.pages.dev |
 | Layout server, our model (Render) | https://team4-layout-server.onrender.com · [`/health`](https://team4-layout-server.onrender.com/health) |
 | Search server (Render) | https://team4-resplan-server.onrender.com |
-| Model | the layout model v2 runs as `02_server/model/layout_decoder.onnx` on the layout server; Monday's CVAE is on [Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) |
+| Model | the layout model v2 is on [Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-layout-cvae) (ONNX); the layout server downloads it when it starts; Monday's CVAE is on [Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) |
 | Privacy page | https://sketcheat-team4.pages.dev/privacy |
 
 **How a visitor gets in:** create an account with an email and a password, or log in. Supabase Auth keeps the accounts; the Pages middleware checks the session on every request and gives the user id to the API, so each user sees only their own designs. A test account is in the course hand-in, never in this repository.
@@ -40,7 +40,7 @@ We don't know yet if the options are good architecture. Our score sorts the five
 
 ### What we would do next
 
-Show the options to architects: give them real sketches, let them rate the five plans, and see if they agree with our score. Use those ratings and more large flats to train the model further, so fewer pictures get thrown away. Put the layout model and its training log on Hugging Face so anyone can repeat our test. And let people draw the outline directly in the app, next to the photo, so the outline is always clean.
+Show the options to architects: give them real sketches, let them rate the five plans, and see if they agree with our score. Use those ratings and more large flats to train the model further, so fewer pictures get thrown away. Put the v2 training log next to the model on Hugging Face, so anyone can repeat the training, not only our test. And let people draw the outline directly in the app, next to the photo, so the outline is always clean.
 
 ## Limitations
 
@@ -49,5 +49,5 @@ Show the options to architects: give them real sketches, let them rate the five 
 - **Most pictures are dropped:** 21% pass the rules, and 26% of requests need a second round of 30 pictures, which makes them slower.
 - **Hand sketches:** the photo step needs a closed outline drawn clearly on paper; otherwise the user taps the corners.
 - **Free servers:** Render sleeps after 15 minutes, so the first request takes about a minute; one request at a time, others wait in line or get "busy".
-- **The model file** is still loaded from this repository; it is not yet on Hugging Face. The v2 training curve is not in the repository (see [`01_autoencoder/`](../01_autoencoder/README.md#which-notebook-makes-which-model)).
+- **The v2 training curve** is not in the repository (see [`01_autoencoder/`](../01_autoencoder/README.md#which-notebook-makes-which-model)).
 - **Data:** ResPlan flats come from real-estate listings; other building cultures and very unusual outlines are not covered.

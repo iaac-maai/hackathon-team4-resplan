@@ -20,6 +20,7 @@ import layout_core as lc
 HERE = Path(__file__).resolve().parent
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", HERE / "model"))
 ONNX_FILE = "layout_decoder.onnx"                          # made by publish.py from the PyTorch weights
+HF_REPO = os.environ.get("HF_MODEL_REPO", "iaac-maai/hackathon-team4-layout-cvae")  # where the ONNX file lives
 N_GENERATE = int(os.environ.get("N_GENERATE", 30))       # pictures the model draws per round
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", 2))         # fewer than 5 options after one round: one more round
 CHUNK = int(os.environ.get("CHUNK", 10))                  # pictures drawn at the same time (less memory)
@@ -173,9 +174,10 @@ class Designer:
             self._generate = generate
             return
         import onnxruntime as ort
-        path = model_dir / ONNX_FILE
-        if not path.exists():
-            raise FileNotFoundError(f"{path} is missing: run publish.py first (it makes it from the PyTorch weights)")
+        path = model_dir / ONNX_FILE                       # on your computer, after publish.py
+        if not path.exists():                              # on Render: download it from Hugging Face (not in git)
+            from huggingface_hub import hf_hub_download
+            path = Path(hf_hub_download(HF_REPO, ONNX_FILE))
         options = ort.SessionOptions()
         options.intra_op_num_threads = THREADS
         options.inter_op_num_threads = 1

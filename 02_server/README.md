@@ -11,7 +11,7 @@ How: the photo becomes the silhouette (step 4). Then our model, a conditional VA
 ├── app.py              the server: the API and the test page
 ├── service.py          one request: photo → silhouette → model → 5 plans
 ├── layout_core.py      steps 2-4 (a copy, made by publish.py)
-├── model/              layout_decoder.onnx + settings (made by publish.py)
+├── model/              settings + the Hugging Face model card; layout_decoder.onnx only on your computer (made by publish.py, not in git)
 ├── static/             the test page and the example sketch
 ├── requirements.txt    the packages Render installs
 ├── .python-version     Python 3.12
@@ -21,7 +21,7 @@ render.yaml             (at the root of the repository) the Render Blueprint
 
 ## Put it online on Render
 
-1. **On a computer with the notebooks' environment:** `cd 02_server` then `python publish.py`. It copies the latest `layout_core.py`, turns the model into `model/layout_decoder.onnx`, and checks it.
+1. **On a computer with the notebooks' environment:** `cd 02_server` then `python publish.py`. It copies the latest `layout_core.py`, turns the model into `model/layout_decoder.onnx`, and checks it. The ONNX file is not in git: upload the `model/` folder to Hugging Face (`hf upload iaac-maai/hackathon-team4-layout-cvae model .`). The server uses the local file if it exists, otherwise it downloads it from [`iaac-maai/hackathon-team4-layout-cvae`](https://huggingface.co/iaac-maai/hackathon-team4-layout-cvae) when it starts (another repository: environment variable `HF_MODEL_REPO`).
 2. **Push to GitHub:** the `02_server` folder and `render.yaml`.
 3. **render.com:** New → **Blueprint** → this repository. Render reads `render.yaml`: a free web service `team4-layout-server` in Frankfurt, built from the `02_server` folder.
 4. **Wait for "Live"** (the build log shows each step). Open `https://team4-layout-server.onrender.com`: the test page.

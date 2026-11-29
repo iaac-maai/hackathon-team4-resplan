@@ -35,5 +35,4 @@ kaggle.json
 __pycache__/
 .ipynb_checkpoints/
 
-# server: the ONNX model of 02_server goes to GitHub, because Render takes the files from there
-!02_server/model/*.onnx
+# server: the ONNX model of 02_server is on Hugging Face (iaac-maai/hackathon-team4-layout-cvae); the server downloads it

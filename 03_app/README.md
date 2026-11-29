@@ -26,6 +26,7 @@ If the free model server is asleep, the page says so and tries again by itself (
 | Cloudflare D1 | two tables: `designs` (every request, with a 200 px thumbnail of the sketch) and `saved_layouts` (the plans you saved, with their DXF) | SQL with `WHERE user_id = ?` on every query, so each user only sees their own designs ([`schema.sql`](schema.sql)) |
 | Supabase Auth (outside Cloudflare) | accounts: sign up, log in, refresh, log out | password hashing is too heavy for the free Functions plan (Error 1102); Supabase does it on its own servers |
 | Render (outside Cloudflare) | the layout server with our model, [`../02_server/`](../02_server/) | the model and the geometry need Python, NumPy and ONNX Runtime |
+| Hugging Face (outside Cloudflare) | the layout model file, [`iaac-maai/hackathon-team4-layout-cvae`](https://huggingface.co/iaac-maai/hackathon-team4-layout-cvae) | models belong on Hugging Face, not in git; the layout server downloads it when it starts |
 
 No R2: the thumbnail and the DXF are small enough to be stored as text in D1.
 

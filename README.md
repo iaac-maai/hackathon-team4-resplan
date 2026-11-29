@@ -16,7 +16,7 @@ AI Methods I, hackathon, IAAC MaAI 2026/27 (16 to 20 November 2026)
 
 An architect at the start of a design has the outline of a flat and a brief: so many square metres, so many bedrooms, a balcony or not. Draw the outline on paper, take a photo, type the brief, and Sketcheat answers with five different floor plans that fit the outline, with rooms, walls, doors and windows in metres, ranked by a score, each one ready to open in CAD as a DXF.
 
-**[Open the app](https://sketcheat-team4.pages.dev)** · [layout server](https://team4-layout-server.onrender.com) · [Monday's model on Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) · [final hand-in](04_final/)
+**[Open the app](https://sketcheat-team4.pages.dev)** · [layout server](https://team4-layout-server.onrender.com) · [the layout model on Hugging Face](https://huggingface.co/iaac-maai/hackathon-team4-layout-cvae) · [Monday's model](https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae) · [final hand-in](04_final/)
 
 ![The app in five steps: the photo of an outline becomes the model's input, the model draws 30 layouts and the rules keep the 5 best, you swipe through them, each option shows its score and how the rooms connect, and the saved layouts wait in your gallery with their DXF](docs/images/app_tour.gif)
 
@@ -119,6 +119,7 @@ The page never talks to the model or the database: the Functions check the sessi
 
 | Part | Link | Day |
 |---|---|---|
+| The layout model of the app (LayoutCVAE v2, ONNX) on Hugging Face | https://huggingface.co/iaac-maai/hackathon-team4-layout-cvae | Thursday, published after the review |
 | Monday's model (CVAE, VAE blend) on Hugging Face | https://huggingface.co/iaac-maai/hackathon-team4-resplan-ae | Monday |
 | Layout server: our layout model (Starlette, ONNX Runtime) | https://team4-layout-server.onrender.com | Tuesday |
 | Search server: ResPlan plans by bedrooms and area (Gradio) | https://team4-resplan-server.onrender.com | Tuesday |

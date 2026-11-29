@@ -1,5 +1,6 @@
 # the packages the server needs on Render (the model runs with ONNX Runtime: no PyTorch)
 onnxruntime
+huggingface_hub      # downloads the model file from Hugging Face when the server starts
 numpy
 scipy
 scikit-learn
